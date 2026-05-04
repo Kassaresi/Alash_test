@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Координатор — Пациенты</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f6fa;
+  --white: #ffffff;
+  --border: #e5e8f0;
+  --border2: #d0d5e8;
+  --text: #1a1d2e;
+  --muted: #6b7194;
+  --accent: #1a73e8;
+  --accent-light: #e8f0fe;
+  --green: #1e8e3e;
+  --green-light: #e6f4ea;
+  --orange: #e37400;
+  --orange-light: #fef3e2;
+  --red: #d93025;
+  --red-light: #fce8e6;
+  --purple: #7b1fa2;
+  --purple-light: #f3e8fd;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+
+/* SETUP SCREEN */
+#setup-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.setup-card {
+  background: var(--white); border-radius: 16px; border: 1px solid var(--border);
+  padding: 36px 32px; max-width: 440px; width: 100%;
+}
+.setup-card h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+.setup-card p { color: var(--muted); font-size: 13px; margin-bottom: 28px; line-height: 1.5; }
+.setup-step { margin-bottom: 20px; }
+.setup-step label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.setup-step input { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; outline: none; transition: border 0.15s; }
+.setup-step input:focus { border-color: var(--accent); }
+.setup-hint { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+
+/* HEADER */
+header {
+  background: var(--white); border-bottom: 1px solid var(--border);
+  padding: 0 20px; display: flex; align-items: center; gap: 16px;
+  height: 56px; position: sticky; top: 0; z-index: 50;
+}
+.logo { font-size: 15px; font-weight: 700; color: var(--text); }
+.logo span { color: var(--accent); }
+.header-coord { font-size: 13px; color: var(--muted); margin-left: auto; }
+.header-clinic {
+  font-size: 12px; font-weight: 600; padding: 4px 12px;
+  background: var(--accent-light); color: var(--accent);
+  border-radius: 20px;
+}
+
+/* MAIN LAYOUT */
+main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+
+/* TOP BAR */
+.topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.topbar h2 { font-size: 18px; font-weight: 700; flex: 1; }
+.search-box {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 8px 12px; min-width: 200px;
+}
+.search-box input { border: none; outline: none; font-size: 13px; background: transparent; width: 100%; color: var(--text); }
+.search-box svg { color: var(--muted); flex-shrink: 0; }
+
+/* BTN */
+.btn { padding: 9px 18px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #1557b0; }
+.btn-secondary { background: var(--white); color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { border-color: var(--border2); background: var(--bg); }
+.btn-danger { background: var(--red-light); color: var(--red); border: 1px solid transparent; }
+.btn-danger:hover { border-color: var(--red); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-icon { padding: 7px; border-radius: var(--radius-sm); background: transparent; border: 1px solid var(--border); cursor: pointer; display: inline-flex; transition: all 0.15s; }
+.btn-icon:hover { background: var(--bg); }
+
+/* FILTER TABS */
+.filter-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.ftab { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--white); font-size: 12px; font-weight: 500; cursor: pointer; color: var(--muted); transition: all 0.15s; }
+.ftab:hover { border-color: var(--border2); color: var(--text); }
+.ftab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* STATUS BADGE */
+.status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.s-lid { background: var(--accent-light); color: var(--accent); }
+.s-zapis { background: var(--orange-light); color: var(--orange); }
+.s-prishel { background: #e8f5e9; color: #2e7d32; }
+.s-peredан { background: var(--purple-light); color: var(--purple); }
+.s-prodano { background: var(--green-light); color: var(--green); }
+.s-otkaz { background: var(--red-light); color: var(--red); }
+
+/* PATIENT CARDS */
+.patient-list { display: flex; flex-direction: column; gap: 10px; }
+.patient-card {
+  background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 18px;
+  display: grid; grid-template-columns: 1fr auto;
+  align-items: start; gap: 12px; transition: border-color 0.15s;
+  cursor: pointer;
+}
+.patient-card:hover { border-color: var(--accent); }
+.patient-card.selected { border-color: var(--accent); background: #fafcff; }
+.pc-name { font-size: 15px; font-weight: 600; margin-bottom: 5px; }
+.pc-meta { font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.pc-meta span { display: flex; align-items: center; gap: 4px; }
+.pc-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+/* EMPTY */
+.empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+.empty-state svg { margin: 0 auto 16px; display: block; opacity: 0.3; }
+.empty-state p { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+.empty-state span { font-size: 13px; }
+
+/* MODAL */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+  display: flex; align-items: flex-end; justify-content: center;
+  z-index: 100; padding: 0;
+}
+@media (min-width: 600px) {
+  .modal-overlay { align-items: center; padding: 24px; }
+}
+.modal {
+  background: var(--white); border-radius: 16px 16px 0 0; width: 100%;
+  max-width: 560px; max-height: 92vh; overflow-y: auto;
+  padding: 24px 20px 32px;
+}
+@media (min-width: 600px) {
+  .modal { border-radius: 16px; }
+}
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.modal-header h3 { font-size: 17px; font-weight: 700; }
+.modal-close { background: var(--bg); border: none; border-radius: 50%; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--muted); }
+.modal-close:hover { background: var(--border); }
+
+/* FORM */
+.form-section-title {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.6px; color: var(--muted); margin: 20px 0 12px;
+  padding-bottom: 8px; border-bottom: 1px solid var(--border);
+}
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); font-size: 14px; outline: none;
+  transition: border 0.15s; background: var(--white); color: var(--text);
+  font-family: inherit;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+.form-group textarea { resize: vertical; min-height: 72px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-actions { display: flex; gap: 10px; margin-top: 24px; }
+.form-actions .btn { flex: 1; justify-content: center; padding: 12px; }
+
+/* CONDITIONAL FIELDS */
+.cond-field { display: none; }
+.cond-field.show { display: block; }
+
+/* LOADING */
+.loading { text-align: center; padding: 40px; color: var(--muted); font-size: 13px; }
+.spinner { width: 24px; height: 24px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #1a1d2e; color: #fff; padding: 12px 20px;
+  border-radius: var(--radius); font-size: 13px; font-weight: 500;
+  z-index: 200; white-space: nowrap; transition: opacity 0.3s;
+}
+.toast.hide { opacity: 0; pointer-events: none; }
+
+@media (max-width: 480px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .topbar { gap: 8px; }
+  .search-box { min-width: 0; flex: 1; }
+}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h1>Настройка подключения</h1>
+    <p>Введите данные вашего Supabase проекта. Это нужно сделать один раз — данные сохранятся в браузере.</p>
+
+    <div class="setup-step">
+      <label>Supabase URL</label>
+      <input id="sb-url" type="text" placeholder="https://xxxx.supabase.co">
+      <div class="setup-hint">Найдёте в Supabase → Settings → API → Project URL</div>
+    </div>
+    <div class="setup-step">
+      <label>Anon Key</label>
+      <input id="sb-key" type="text" placeholder="eyJhbGciOi...">
+      <div class="setup-hint">Supabase → Settings → API → anon public</div>
+    </div>
+    <div class="setup-step">
+      <label>Ваше имя (координатор)</label>
+      <input id="sb-name" type="text" placeholder="Координатор Рахат">
+    </div>
+    <div class="setup-step">
+      <label>Клиника</label>
+      <select id="sb-clinic">
+        <option value="Рахат">Рахат</option>
+        <option value="Алаш">Алаш</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px" onclick="saveSetup()">Подключиться</button>
+    <div id="setup-error" style="color:var(--red);font-size:13px;margin-top:12px;display:none"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+  <header>
+    <div class="logo">Клиника <span>·</span> Пациенты</div>
+    <div id="h-clinic" class="header-clinic"></div>
+    <div id="h-coord" class="header-coord"></div>
+    <button class="btn-icon" title="Сброс настроек" onclick="resetSetup()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <div class="topbar">
+      <h2>Мои пациенты</h2>
+      <div class="search-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="search" placeholder="Поиск по имени..." oninput="filterPatients()">
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Новый пациент
+      </button>
+    </div>
+
+    <div class="filter-tabs">
+      <div class="ftab active" onclick="setFilter('all', this)">Все</div>
+      <div class="ftab" onclick="setFilter('Лид пришёл', this)">Лиды</div>
+      <div class="ftab" onclick="setFilter('Записан на приём', this)">Записаны</div>
+      <div class="ftab" onclick="setFilter('Пришёл на приём', this)">На приёме</div>
+      <div class="ftab" onclick="setFilter('Продано', this)">Продано</div>
+      <div class="ftab" onclick="setFilter('Отказ', this)">Отказы</div>
+    </div>
+
+    <div id="patient-list" class="patient-list">
+      <div class="loading"><div class="spinner"></div>Загрузка...</div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div id="modal" class="modal-overlay" style="display:none" onclick="closeOnOverlay(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Новый пациент</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+
+    <div class="form-section-title">Основное</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Дата *</label>
+        <input type="date" id="f-date">
+      </div>
+      <div class="form-group">
+        <label>Источник *</label>
+        <select id="f-source">
+          <option value="">Выберите...</option>
+          <option>РК (реклама)</option>
+          <option>Органика</option>
+          <option>Повтор</option>
+          <option>Рекомендация</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Имя пациента *</label>
+      <input type="text" id="f-name" placeholder="Алия К.">
+    </div>
+    <div class="form-group">
+      <label>Телефон</label>
+      <input type="text" id="f-phone" placeholder="+7 777 000 00 00">
+    </div>
+
+    <div class="form-section-title">Статус</div>
+    <div class="form-group">
+      <label>Текущий статус *</label>
+      <select id="f-status" onchange="onStatusChange()">
+        <option value="Лид пришёл">Лид пришёл</option>
+        <option value="Записан на приём">Записан на приём</option>
+        <option value="Пришёл на приём">Пришёл на приём</option>
+        <option value="Передан координатору">Передан координатору</option>
+        <option value="Продано">Продано</option>
+        <option value="Отказ">Отказ</option>
+      </select>
+    </div>
+
+    <!-- Отказ -->
+    <div class="cond-field" id="cf-otkaz">
+      <div class="form-group">
+        <label>Причина отказа</label>
+        <select id="f-rejection">
+          <option value="">Выберите...</option>
+          <option>НБ (не берёт трубку)</option>
+          <option>В работе</option>
+          <option>Думают</option>
+          <option>Другой город</option>
+          <option>Дорого</option>
+          <option>Не наш</option>
+          <option>Беременность</option>
+          <option>Дубль</option>
+          <option>Некорректный номер</option>
+          <option>Нет денег</option>
+          <option>Отказ рассрочки</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Запись -->
+    <div class="cond-field" id="cf-zapis">
+      <div class="form-section-title">Запись на приём</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Дата приёма</label>
+          <input type="date" id="f-appt-date">
+        </div>
+        <div class="form-group">
+          <label>Врач</label>
+          <select id="f-doctor">
+            <option value="">Выберите...</option>
+            <option>Абдулла Н.К.</option>
+            <option>Бобоханов А.Ч.</option>
+            <option>Жанбырбай Б.К.</option>
+            <option>Жарменов С.М.</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Приём -->
+    <div class="cond-field" id="cf-priem">
+      <div class="form-section-title">Приём</div>
+      <div class="form-group">
+        <label>Сумма приёма (тг)</label>
+        <input type="number" id="f-appt-sum" placeholder="5000">
+      </div>
+      <div class="form-group">
+        <label>Передан координатору?</label>
+        <select id="f-transferred" onchange="onTransferChange()">
+          <option value="">Выберите...</option>
+          <option value="true">Да</option>
+          <option value="false">Нет</option>
+        </select>
+      </div>
+      <div class="cond-field" id="cf-not-transferred">
+        <div class="form-group">
+          <label>Причина — не передан</label>
+          <select id="f-not-transferred-reason">
+            <option value="">Выберите...</option>
+            <option>Беременна</option>
+            <option>Консервативное лечение / след. приём</option>
+            <option>Противопоказания</option>
+            <option>Кормящая</option>
+            <option>Не наш диагноз</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Продажа -->
+    <div class="cond-field" id="cf-prodano">
+      <div class="form-section-title">Продажа</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Стоимость операции (тг)</label>
+          <input type="number" id="f-op-cost" placeholder="1350000">
+        </div>
+        <div class="form-group">
+          <label>Предоплата (тг)</label>
+          <input type="number" id="f-prepay" placeholder="50000">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Итого в кассе (тг)</label>
+        <input type="number" id="f-cash" placeholder="50000">
+      </div>
+      <div class="form-group">
+        <label>Операция проведена?</label>
+        <select id="f-op-done">
+          <option value="false">Нет — только продано</option>
+          <option value="true">Да — операция проведена</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-section-title">Комментарий</div>
+    <div class="form-group">
+      <textarea id="f-comment" placeholder="Любые заметки..."></textarea>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-primary" onclick="savePatient()" id="save-btn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hide"></div>
+
+<script>
+const STORAGE_KEY = 'clinic_config';
+let sbClient = null;
+let config = {};
+let allPatients = [];
+let currentFilter = 'all';
+let editingId = null;
+
+// ── SETUP ──
+function saveSetup() {
+  const url = document.getElementById('sb-url').value.trim();
+  const key = document.getElementById('sb-key').value.trim();
+  const name = document.getElementById('sb-name').value.trim();
+  const clinic = document.getElementById('sb-clinic').value;
+  const err = document.getElementById('setup-error');
+
+  if (!url || !key || !name) { err.textContent = 'Заполните все поля'; err.style.display = 'block'; return; }
+  if (!url.startsWith('https://')) { err.textContent = 'URL должен начинаться с https://'; err.style.display = 'block'; return; }
+
+  config = { url, key, name, clinic };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  initApp();
+}
+
+function resetSetup() {
+  if (!confirm('Сбросить настройки подключения?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+}
+
+function initApp() {
+  sbClient = window.supabase.createClient(config.url, config.key);
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('h-clinic').textContent = config.clinic;
+  document.getElementById('h-coord').textContent = config.name;
+  loadPatients();
+}
+
+// ── DATA ──
+async function loadPatients() {
+  const list = document.getElementById('patient-list');
+  list.innerHTML = '<div class="loading"><div class="spinner"></div>Загрузка...</div>';
+
+  const { data, error } = await sbClient
+    .from('patients')
+    .select('*')
+    .eq('coordinator', config.name)
+    .eq('clinic', config.clinic)
+    .order('created_at', { ascending: false });
+
+  if (error) { list.innerHTML = '<div class="loading">Ошибка: ' + error.message + '</div>'; return; }
+  allPatients = data || [];
+  renderPatients();
+}
+
+function renderPatients() {
+  const list = document.getElementById('patient-list');
+  const search = document.getElementById('search').value.toLowerCase();
+  let patients = allPatients;
+
+  if (currentFilter !== 'all') patients = patients.filter(p => p.status === currentFilter);
+  if (search) patients = patients.filter(p => p.patient_name.toLowerCase().includes(search));
+
+  if (patients.length === 0) {
+    list.innerHTML = `<div class="empty-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+      <p>Пациентов нет</p>
+      <span>Нажмите «Новый пациент» чтобы добавить</span>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = patients.map(p => `
+    <div class="patient-card" onclick="openModal('${p.id}')">
+      <div>
+        <div class="pc-name">${p.patient_name}</div>
+        <div>${statusBadge(p.status)}</div>
+        <div class="pc-meta">
+          <span>📅 ${formatDate(p.date)}</span>
+          ${p.phone ? '<span>📞 ' + p.phone + '</span>' : ''}
+          ${p.source ? '<span>· ' + p.source + '</span>' : ''}
+          ${p.operation_cost ? '<span>💰 ' + Number(p.operation_cost).toLocaleString('ru') + ' тг</span>' : ''}
+        </div>
+      </div>
+      <div class="pc-actions" onclick="event.stopPropagation()">
+        <button class="btn btn-icon btn-sm" onclick="confirmDelete('${p.id}')" title="Удалить">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function statusBadge(status) {
+  const map = {
+    'Лид пришёл': 's-lid',
+    'Записан на приём': 's-zapis',
+    'Пришёл на приём': 's-prishel',
+    'Передан координатору': 's-peredан',
+    'Продано': 's-prodano',
+    'Отказ': 's-otkaz',
+  };
+  return `<span class="status-badge ${map[status] || ''}">${status}</span>`;
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  return dt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+}
+
+// ── FILTER / SEARCH ──
+function setFilter(val, el) {
+  currentFilter = val;
+  document.querySelectorAll('.ftab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderPatients();
+}
+
+function filterPatients() { renderPatients(); }
+
+// ── MODAL ──
+function openModal(id) {
+  editingId = id || null;
+  document.getElementById('modal-title').textContent = id ? 'Редактировать пациента' : 'Новый пациент';
+  document.getElementById('save-btn').textContent = id ? 'Сохранить изменения' : 'Добавить';
+
+  if (id) {
+    const p = allPatients.find(x => x.id === id);
+    if (!p) return;
+    document.getElementById('f-date').value = p.date || '';
+    document.getElementById('f-name').value = p.patient_name || '';
+    document.getElementById('f-phone').value = p.phone || '';
+    document.getElementById('f-source').value = p.source || '';
+    document.getElementById('f-status').value = p.status || 'Лид пришёл';
+    document.getElementById('f-rejection').value = p.rejection_reason || '';
+    document.getElementById('f-appt-date').value = p.appointment_date || '';
+    document.getElementById('f-doctor').value = p.doctor || '';
+    document.getElementById('f-appt-sum').value = p.appointment_sum || '';
+    document.getElementById('f-transferred').value = p.transferred_to_coord === null ? '' : String(p.transferred_to_coord);
+    document.getElementById('f-not-transferred-reason').value = p.not_transferred_reason || '';
+    document.getElementById('f-op-cost').value = p.operation_cost || '';
+    document.getElementById('f-prepay').value = p.prepayment || '';
+    document.getElementById('f-cash').value = p.cash_total || '';
+    document.getElementById('f-op-done').value = String(p.operation_done || false);
+    document.getElementById('f-comment').value = p.comment || '';
+  } else {
+    document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-phone').value = '';
+    document.getElementById('f-source').value = '';
+    document.getElementById('f-status').value = 'Лид пришёл';
+    document.getElementById('f-rejection').value = '';
+    document.getElementById('f-appt-date').value = '';
+    document.getElementById('f-doctor').value = '';
+    document.getElementById('f-appt-sum').value = '';
+    document.getElementById('f-transferred').value = '';
+    document.getElementById('f-not-transferred-reason').value = '';
+    document.getElementById('f-op-cost').value = '';
+    document.getElementById('f-prepay').value = '';
+    document.getElementById('f-cash').value = '';
+    document.getElementById('f-op-done').value = 'false';
+    document.getElementById('f-comment').value = '';
+  }
+
+  onStatusChange();
+  document.getElementById('modal').style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('modal').style.display = 'none'; editingId = null; }
+function closeOnOverlay(e) { if (e.target.id === 'modal') closeModal(); }
+
+function onStatusChange() {
+  const status = document.getElementById('f-status').value;
+  document.getElementById('cf-otkaz').classList.toggle('show', status === 'Отказ');
+  document.getElementById('cf-zapis').classList.toggle('show', status === 'Записан на приём');
+  document.getElementById('cf-priem').classList.toggle('show', status === 'Пришёл на приём' || status === 'Передан координатору');
+  document.getElementById('cf-prodano').classList.toggle('show', status === 'Продано');
+  onTransferChange();
+}
+
+function onTransferChange() {
+  const val = document.getElementById('f-transferred').value;
+  document.getElementById('cf-not-transferred').classList.toggle('show', val === 'false');
+}
+
+// ── SAVE ──
+async function savePatient() {
+  const name = document.getElementById('f-name').value.trim();
+  const date = document.getElementById('f-date').value;
+  const status = document.getElementById('f-status').value;
+  if (!name || !date || !status) { showToast('Заполните обязательные поля'); return; }
+
+  const btn = document.getElementById('save-btn');
+  btn.textContent = 'Сохранение...'; btn.disabled = true;
+
+  const transferred = document.getElementById('f-transferred').value;
+  const row = {
+    coordinator: config.name,
+    clinic: config.clinic,
+    date,
+    patient_name: name,
+    phone: document.getElementById('f-phone').value.trim() || null,
+    source: document.getElementById('f-source').value || null,
+    status,
+    rejection_reason: document.getElementById('f-rejection').value || null,
+    appointment_date: document.getElementById('f-appt-date').value || null,
+    doctor: document.getElementById('f-doctor').value || null,
+    appointment_sum: document.getElementById('f-appt-sum').value ? Number(document.getElementById('f-appt-sum').value) : null,
+    transferred_to_coord: transferred === '' ? null : transferred === 'true',
+    not_transferred_reason: document.getElementById('f-not-transferred-reason').value || null,
+    operation_cost: document.getElementById('f-op-cost').value ? Number(document.getElementById('f-op-cost').value) : null,
+    prepayment: document.getElementById('f-prepay').value ? Number(document.getElementById('f-prepay').value) : null,
+    cash_total: document.getElementById('f-cash').value ? Number(document.getElementById('f-cash').value) : null,
+    operation_done: document.getElementById('f-op-done').value === 'true',
+    comment: document.getElementById('f-comment').value.trim() || null,
+  };
+
+  let error;
+  if (editingId) {
+    ({ error } = await sbClient.from('patients').update(row).eq('id', editingId));
+  } else {
+    ({ error } = await sbClient.from('patients').insert(row));
+  }
+
+  btn.textContent = editingId ? 'Сохранить изменения' : 'Добавить'; btn.disabled = false;
+
+  if (error) { showToast('Ошибка: ' + error.message); return; }
+  showToast(editingId ? 'Изменения сохранены' : 'Пациент добавлен');
+  closeModal();
+  loadPatients();
+}
+
+// ── DELETE ──
+async function confirmDelete(id) {
+  if (!confirm('Удалить этого пациента?')) return;
+  const { error } = await sbClient.from('patients').delete().eq('id', id);
+  if (error) { showToast('Ошибка удаления'); return; }
+  showToast('Пациент удалён');
+  loadPatients();
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.remove('hide');
+  setTimeout(() => t.classList.add('hide'), 2800);
+}
+
+// ── INIT ──
+const saved = localStorage.getItem(STORAGE_KEY);
+if (saved) {
+  config = JSON.parse(saved);
+  document.getElementById('sb-url').value = config.url;
+  document.getElementById('sb-key').value = config.key;
+  document.getElementById('sb-name').value = config.name;
+  document.getElementById('sb-clinic').value = config.clinic;
+  initApp();
+}
+</script>
+</body>
+</html>
